@@ -11,33 +11,52 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     async signIn({ user }) {
-      // Maak profiel aan als het nog niet bestaat
-      const { error } = await getSupabaseAdmin()
-        .from("profiles")
-        .upsert(
-          {
-            id: user.id,
-            email: user.email!,
-            naam: user.name,
-            avatar: user.image,
-          },
-          { onConflict: "email", ignoreDuplicates: true },
-        );
-      if (error) console.error("Profiel upsert fout:", error.message);
+      try {
+        // user.id is de Google OAuth sub (geen UUID) — gebruik crypto.randomUUID()
+        // voor nieuwe profielen. ignoreDuplicates: true zorgt dat bestaande profielen
+        // ongewijzigd blijven (enkel INSERT, nooit UPDATE op bestaande email).
+        const { error } = await getSupabaseAdmin()
+          .from("profiles")
+          .upsert(
+            {
+              id:     crypto.randomUUID(),
+              email:  user.email!,
+              naam:   user.name ?? null,
+              avatar: user.image ?? null,
+            },
+            { onConflict: "email", ignoreDuplicates: true },
+          );
+        if (error) {
+          console.error("[auth] signIn — Supabase upsert mislukt:", JSON.stringify(error));
+        }
+      } catch (e) {
+        // Vang alle uncaught exceptions op zodat NextAuth NOOIT "Configuration" gooit
+        // door een Supabase-fout. Login gaat gewoon door.
+        console.error("[auth] signIn — onverwachte fout:", e);
+      }
       return true;
     },
 
     async session({ session, token }) {
-      if (session.user && token.sub) {
-        // Haal rol op uit Supabase
-        const { data } = await getSupabaseAdmin()
-          .from("profiles")
-          .select("id, rol")
-          .eq("email", session.user.email!)
-          .single();
+      if (session.user) {
+        try {
+          const { data, error } = await getSupabaseAdmin()
+            .from("profiles")
+            .select("id, rol")
+            .eq("email", session.user.email!)
+            .maybeSingle(); // maybeSingle() gooit GEEN error als er 0 rijen zijn
 
-        session.user.id  = data?.id ?? token.sub;
-        session.user.rol = data?.rol ?? "viewer";
+          if (error) {
+            console.error("[auth] session — Supabase select mislukt:", JSON.stringify(error));
+          }
+
+          session.user.id  = data?.id  ?? token.sub ?? "";
+          session.user.rol = data?.rol ?? "viewer";
+        } catch (e) {
+          console.error("[auth] session — onverwachte fout:", e);
+          session.user.id  = token.sub ?? "";
+          session.user.rol = "viewer";
+        }
       }
       return session;
     },

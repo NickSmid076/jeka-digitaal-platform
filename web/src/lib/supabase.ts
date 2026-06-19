@@ -6,10 +6,18 @@ let _public: SupabaseClient | null = null;
 
 export function getSupabaseAdmin(): SupabaseClient {
   if (!_admin) {
-    _admin = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_KEY!,
-    );
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_KEY;
+    if (!url || !key) {
+      // Gooi een duidelijke fout zodat Vercel logs exact tonen wat er mist,
+      // in plaats van de cryptische NextAuth "Configuration" error.
+      throw new Error(
+        `[supabase] Ontbrekende env vars — ` +
+        `NEXT_PUBLIC_SUPABASE_URL: ${url ? "✓" : "ONTBREEKT"}, ` +
+        `SUPABASE_SERVICE_KEY: ${key ? "✓" : "ONTBREEKT"}`,
+      );
+    }
+    _admin = createClient(url, key);
   }
   return _admin;
 }
