@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.env
+.env.local
+.env.*.local
+venv/
+.venv/
+
+# Excel (bevat gevoelige teamdata, niet committen)
+*.xlsx
+*.xls
+~$*.xlsx
+
+# Roster output (gegenereerd, niet committen)
+planner/roster_export.json
+planner/availability.json
+
+# Next.js
+web/.next/
+web/out/
+web/node_modules/
+web/.env.local
+web/.env.*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/settings.json
+.idea/
